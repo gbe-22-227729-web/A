@@ -1,0 +1,837 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>할머니와 동생 클리커 게임 - 이차원 최종 통합 버전</title>
+    <style>
+        /* ========================================================== */
+        /* CSS 스타일 시작 */
+        /* ========================================================== */
+        body {
+            font-family: 'Arial', sans-serif;
+            text-align: center;
+            background: linear-gradient(to bottom right, #f5f5dc, #8b4513); 
+            background-attachment: fixed;
+            padding: 20px;
+            color: #333;
+            margin: 0;
+            overflow-x: hidden;
+        }
+        #game-container {
+            max-width: 800px; 
+            margin: 0 auto;
+            background-color: rgba(255, 255, 255, 0.9);
+            padding: 20px;
+            border-radius: 15px;
+            box-shadow: 0 8px 16px rgba(0, 0, 0, 0.3);
+            border: 3px solid #6a1b9a;
+            position: relative; 
+        }
+        h1 { color: #6a1b9a; }
+        #money-display {
+            font-size: 2.5em;
+            margin: 10px 0 20px;
+            color: #2e7d32;
+            font-weight: bold;
+        }
+        
+        /* 클릭 영역 스타일 */
+        #click-area-wrapper {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        #main-click-area, #grandma-click-area, #sibling-click-area {
+            font-size: 5em;
+            cursor: pointer;
+            transition: transform 0.1s;
+        }
+
+        /* 막내 동생 강화 상태 표시 스타일 */
+        #max-sibling-status {
+            font-size: 0.3em; 
+            color: #03a9f4; 
+            font-weight: bold;
+            display: block; 
+            margin-top: -30px; 
+        }
+        
+        /* 업그레이드 및 버튼 스타일 */
+        .section-title {
+            color: #4a148c;
+            margin-top: 25px;
+            border-bottom: 2px solid #e0e0e0;
+            padding-bottom: 5px;
+        }
+        .upgrade-button {
+            padding: 10px;
+            font-size: 1em;
+            cursor: pointer;
+            border: none;
+            border-radius: 8px;
+            transition: background-color 0.3s;
+            font-weight: bold;
+            color: white;
+            width: 100%;
+            margin-bottom: 5px;
+        }
+        
+        /* 버튼 색상 */
+        #toggle-dimension-button { background-color: #f06292; } /* 전환 버튼 */
+        #grandma-upgrade-button { background-color: #c2185b; }
+        #sibling-summon-button { background-color: #03a9f4; }
+        #sibling-upgrade-button { background-color: #0288d1; }
+        #main-level-up-button { background-color: #4CAF50; }
+        #coupon-button { background-color: #ff9800; margin-top: 5px; }
+        #grandpa-upgrade-button { background-color: #8bc34a; }
+        
+        /* 🌌 이차원 버튼 */
+        #dimension-shift-button { 
+            background-color: #673ab7; /* 보라색 계열 */
+            margin-top: 20px;
+            font-size: 1.2em;
+            padding: 15px;
+            box-shadow: 0 4px 8px rgba(103, 58, 183, 0.5);
+        }
+        /* 이차원 상점 */
+        #dimension-shop-container {
+            border: 2px solid #673ab7;
+            padding: 15px;
+            border-radius: 10px;
+            margin-top: 20px;
+            background-color: #ede7f6;
+        }
+        .shop-item-button {
+            background-color: #9c27b0; 
+            margin-top: 5px;
+        }
+        /* 크리스탈 변환 버튼 */
+        #crystal-convert-button { background-color: #00bcd4; }
+        #coupon-input { width: 70%; padding: 10px; margin-bottom: 5px; border-radius: 5px; border: 1px solid #ccc; }
+
+        /* 클릭 이펙트 CSS */
+        .click-effect {
+            position: absolute;
+            font-size: 1.5em;
+            font-weight: bold;
+            color: #2e7d32;
+            pointer-events: none; 
+            white-space: nowrap;
+            animation: floatup 1s ease-out forwards;
+            z-index: 1000;
+        }
+        @keyframes floatup {
+            0% { opacity: 1; transform: translateY(0) scale(1); }
+            100% { opacity: 0; transform: translateY(-50px) scale(0.8); }
+        }
+
+        .info-text {
+            font-size: 0.9em;
+            color: #777;
+            margin-top: 5px;
+        }
+        
+        /* 이차원 모드에서 숨길 요소 (클래스 추가) */
+        .normal-mode-only {
+            transition: opacity 0.5s;
+        }
+        
+        /* 이차원 모드에서 보일 요소 */
+        .dimension-mode-only {
+            transition: opacity 0.5s;
+        }
+
+        /* ========================================================== */
+        /* CSS 스타일 끝 */
+        /* ========================================================== */
+    </style>
+</head>
+<body onload="loadGame()">
+
+    <div id="game-container">
+        <h1>🏡 할머니와 동생 클리커</h1>
+        
+        <button id="toggle-dimension-button" class="upgrade-button" style="background-color: #f06292; margin-top: 10px;" onclick="toggleDimension()">
+            🏡 일반 세계로 복귀
+        </button>
+        
+        <button id="dimension-shift-button" class="upgrade-button" onclick="confirmDimensionShift()">
+            🌌 이차원 이동 (잔액 5양 필요) 🌌
+        </button>
+        <div id="dimension-info" class="info-text" style="color: #673ab7; font-size: 1.1em;">
+            보유 차원의 조각: <span id="shard-count">0</span>개
+        </div>
+
+        <div id="normal-ui" class="normal-mode-only">
+
+            <div id="money-display">잔액: <span id="money-count">0</span>원</div>
+            <div id="grandpa-profit-display" class="info-text" style="color: #8bc34a;">
+                할아버지 자동 수익: 0원/초
+            </div>
+            
+            <div id="click-area-wrapper">
+                <span id="main-click-area" onclick="clickMoney(1, event)">🤑</span>
+                <span id="grandma-click-area" onclick="triggerGrandmaBonus()">👵</span>
+                <span style="position: relative;">
+                    <span id="sibling-click-area" onclick="clickMoney(3, event)">😁</span>
+                    <span id="max-sibling-status"></span>
+                </span>
+            </div>
+            
+            <div class="info-text">클릭당: <span id="click-per-tap">10,000</span>원</div>
+            <div class="info-text" style="color: #e91e63;">
+                👵 할머니 보너스 쿨타임: <span id="grandma-cooldown-text">60초</span>
+            </div>
+            
+            <h2 class="section-title">🎁 쿠폰 코드 입력</h2>
+            <input type="text" id="coupon-input" placeholder="여기에 코드를 입력하세요">
+            <button id="coupon-button" class="upgrade-button" onclick="useCouponCode()">
+                쿠폰 사용
+            </button>
+            <h2 class="section-title">주 수입 레벨업 (레벨: <span id="main-level">1</span>)</h2>
+            <button id="main-level-up-button" class="upgrade-button" onclick="upgradeMainClick()">
+                레벨업 (비용: <span id="main-cost">50,000</span>원)
+            </button>
+
+            <h2 class="section-title">👴 할아버지 고용 (레벨: <span id="grandpa-level-display">0</span>)</h2>
+            <button id="grandpa-upgrade-button" class="upgrade-button" onclick="upgradeGrandpa()">
+                할아버지 레벨업 (비용: <span id="grandpa-cost-display">500,000,000</span>원)
+            </button>
+
+            <h2 class="section-title">👵 할머니 레벨업 (레벨: <span id="grandma-level">1</span>)</h2>
+            <button id="grandma-upgrade-button" class="upgrade-button" onclick="upgradeGrandma()">
+                쿨타임 감소 레벨업 (비용: <span id="grandma-cost">100,000</span>원, 5초 감소)
+            </button>
+
+            <h2 class="section-title">😁 동생 소환 (레벨: <span id="sibling-level">1</span>)</h2>
+            <button id="sibling-summon-button" class="upgrade-button" onclick="summonSibling()">
+                동생 소환 (1분 3배 수익)
+                <br>
+                <span id="sibling-cost-text">비용: 100,000원</span> | 남은 시간: <span id="sibling-timer">0</span>초
+            </button>
+            <button id="sibling-upgrade-button" class="upgrade-button" onclick="upgradeSibling()">
+                동생 영구 강화 (비용: <span id="sibling-upgrade-cost-text">10,000,000,000</span>원, 소환 수익 영구 1.5배)
+            </button>
+        </div>
+
+        <div id="dimension-ui" class="dimension-mode-only" style="display: none;">
+            
+            <h2 class="section-title">💎 크리스탈 채굴 및 현황</h2>
+            <div id="crystal-display">보유 크리스탈: <span id="crystal-count">0</span>개</div>
+            
+            <span id="crystal-click-area" onclick="clickCrystal(event)" style="font-size: 6em; cursor: pointer; display: block; margin: 20px auto;">💎</span>
+            
+            <div class="info-text">클릭당 획득: <span id="crystal-per-tap">1</span>개</div>
+            
+            <button class="upgrade-button" style="background-color: #f44336; margin-top: 10px;" onclick="upgradeCrystal()">
+                크리스탈 레벨업 (레벨: <span id="crystal-level">1</span>)
+                <br>
+                비용: <span id="crystal-cost">100</span> 크리스탈
+            </button>
+
+            <h2 class="section-title">💎 크리스탈 변환</h2>
+            <button id="crystal-convert-button" class="upgrade-button" style="background-color: #00bcd4;" onclick="convertCrystalToMoney()">
+                크리스탈 → 돈 변환 (1당 100원)
+            </button>
+            <div id="crystal-value-display" class="info-text">
+                현재 변환 가능 금액: 0원
+            </div>
+
+            <h2 class="section-title">✨ 차원의 조각 상점 (영구 업그레이드)</h2>
+            <div id="dimension-shop-container">
+                <h3>차원의 조각: <span id="shard-count-shop">0</span>개</h3>
+                <button class="upgrade-button shop-item-button" onclick="buyShardUpgrade(0)">
+                    [1] 영구 클릭 수익 2배 (비용: 10 조각)
+                </button>
+                <button class="upgrade-button shop-item-button" onclick="buyShardUpgrade(1)">
+                    [2] 할아버지 수익 1.5배 (비용: 20 조각)
+                </button>
+                <button class="upgrade-button shop-item-button" onclick="buyShardUpgrade(2)">
+                    [3] 할머니 쿨타임 5초 영구 감소 (비용: 50 조각)
+                </button>
+            </div>
+        </div>
+        
+        <h2 class="section-title">🏆 최고 기록</h2>
+        <div class="info-text">최고 잔액: <span id="high-score-money">0</span>원</div>
+
+    </div> 
+    
+    <script>
+        // BigInt를 사용하며, mainLevel 변수도 BigInt로 수정되었습니다.
+
+        let money = BigInt(0);
+        let highScoreMoney = BigInt(0);
+        let mainLevel = 1n; // 👈 BigInt로 변경
+        let mainCost = BigInt(50000);
+        let grandmaLevel = 1;
+        let grandmaCost = BigInt(100000);
+        let grandmaCooldown = 60; 
+        let grandmaTimer = 0;
+        let isGrandmaReady = true;
+
+        let siblingLevel = 1;
+        let siblingUpgradeCost = BigInt(10000000000); 
+        let siblingUpgradeMultiplier = 1;
+        let isSiblingActive = false;
+        let siblingTimer = 0;
+        let siblingCost = BigInt(100000);
+
+        let grandpaLevel = 0;
+        let grandpaCost = BigInt(500000000); 
+        let grandpaBaseProfit = BigInt(1000000); 
+
+        // 🌌 이차원(프레스티지) 시스템 변수
+        let isDimensionActive = false;
+        let shards = 0;
+        let shardUpgrades = [
+            { cost: 10, bought: false, effect: 2n, name: '클릭 수익 2배' },
+            { cost: 20, bought: false, effect: 1.5, name: '할아버지 수익 1.5배' },
+            { cost: 50, bought: false, effect: 5, name: '할머니 쿨타임 5초 감소' }
+        ];
+        let shardClickMultiplier = 1n;
+        let shardGrandpaMultiplier = 1;
+        let shardGrandmaCooldownReduction = 0;
+        let couponClickMultiplier = 1n; // 👈 쿠폰 보상을 위한 새로운 영구 클릭 배수
+
+        // 🧊 크리스탈 변수
+        let crystalMoney = BigInt(0); 
+        let crystalLevel = 1;       
+        let crystalCost = BigInt(100); 
+        const CRYSTAL_PER_CLICK = BigInt(1); 
+        const CRYSTAL_TO_MONEY_RATE = BigInt(100); 
+
+        // 🎁 쿠폰 코드 시스템 및 보상 정의
+        let usedCodes = { 
+            'crystal': false, 
+            '1bbbbbbb': false, 
+            'petupdate': false, 
+            'hidden': false, 
+            'jjh': false, 
+            'j': false
+        };
+        const ONE_YANG = BigInt('10000000000000000000000000000'); // 1양 (10^28)
+        const ONE_HAE_CRYSTAL = BigInt('100000000000000000000'); // 1해 크리스탈 (10^20)
+        const ONE_GYEONG = BigInt('10000000000000000'); // 1경 (10^16)
+        const DRAGON_MULTIPLIER = BigInt(1000000000); // 10억
+        const LEVEL_JJH = BigInt('100000000'); // 1억 레벨
+        const LEVEL_J = BigInt('1000000000000000000'); // 100경 레벨
+
+
+        // ==========================================================
+        // 유틸리티 함수 (BigInt 처리)
+        // ==========================================================
+
+        function formatBigIntToKorean(bigIntValue) {
+            const units = ['', '만', '억', '조', '경', '해', '자', '양', '구'];
+            const billion = BigInt(10000);
+            if (bigIntValue === BigInt(0)) return '0';
+            
+            let result = '';
+            let tempValue = bigIntValue;
+            let unitIndex = 0;
+
+            while (tempValue > BigInt(0) && unitIndex < units.length) {
+                const remainder = tempValue % billion;
+                tempValue /= billion;
+                if (remainder > BigInt(0)) {
+                    let part = remainder.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+                    result = part + units[unitIndex] + ' ' + result;
+                }
+                unitIndex++;
+            }
+            return result.trim();
+        }
+
+        function showClickEffect(amount, event, isCrystal = false) {
+            const effect = document.createElement('div');
+            effect.className = 'click-effect';
+            effect.textContent = `+${formatBigIntToKorean(amount)}`;
+            effect.style.left = `${event.clientX}px`;
+            effect.style.top = `${event.clientY}px`;
+            effect.style.color = isCrystal ? '#00bcd4' : '#2e7d32';
+            document.body.appendChild(effect);
+
+            setTimeout(() => {
+                effect.remove();
+            }, 1000);
+        }
+
+        // ==========================================================
+        // UI 업데이트 및 전환 로직
+        // ==========================================================
+
+        function updateDisplay() {
+            const isDimActive = isDimensionActive;
+            const toggleButton = document.getElementById('toggle-dimension-button');
+            const shiftButton = document.getElementById('dimension-shift-button');
+            const normalUI = document.getElementById('normal-ui');
+            const dimensionUI = document.getElementById('dimension-ui');
+
+            document.querySelector('h1').textContent = isDimActive ? '👾 이차원 클리커' : '🏡 할머니와 동생 클리커';
+            toggleButton.textContent = isDimActive ? '🏡 일반 세계로 복귀' : '👾 이차원 세계로 진입';
+
+            normalUI.style.display = isDimActive ? 'none' : 'block';
+            dimensionUI.style.display = isDimActive ? 'block' : 'none';
+            shiftButton.style.display = isDimActive ? 'none' : 'block';
+            
+            if (!isDimActive) {
+                document.getElementById('money-count').textContent = formatBigIntToKorean(money);
+                document.getElementById('high-score-money').textContent = formatBigIntToKorean(highScoreMoney);
+                document.getElementById('click-per-tap').textContent = formatBigIntToKorean(getClickProfit());
+                document.getElementById('main-level').textContent = formatBigIntToKorean(mainLevel);
+                document.getElementById('main-cost').textContent = formatBigIntToKorean(mainCost);
+                document.getElementById('grandpa-level-display').textContent = grandpaLevel;
+                document.getElementById('grandpa-cost-display').textContent = formatBigIntToKorean(grandpaCost);
+                document.getElementById('grandma-level').textContent = grandmaLevel;
+                document.getElementById('grandma-cost').textContent = formatBigIntToKorean(grandmaCost);
+                document.getElementById('sibling-level').textContent = siblingLevel;
+                document.getElementById('sibling-cost-text').textContent = formatBigIntToKorean(siblingCost);
+                document.getElementById('sibling-upgrade-cost-text').textContent = formatBigIntToKorean(siblingUpgradeCost);
+
+                const grandpaProfitPerSecond = calculateGrandpaProfit();
+                document.getElementById('grandpa-profit-display').textContent = 
+                    `할아버지 자동 수익: ${formatBigIntToKorean(grandpaProfitPerSecond)}원/초`;
+
+                const finalGrandmaCooldown = Math.max(10, grandmaCooldown - shardGrandmaCooldownReduction);
+                document.getElementById('grandma-cooldown-text').textContent = isGrandmaReady ? '준비 완료' : `${grandmaTimer}초 (${finalGrandmaCooldown}초 기준)`;
+
+                const siblingStatus = document.getElementById('max-sibling-status');
+                if (isSiblingActive) {
+                    document.getElementById('sibling-timer').textContent = `${siblingTimer}초 남음`;
+                    siblingStatus.textContent = `(x${(getSiblingMultiplier() * siblingUpgradeMultiplier).toFixed(1)} 활성화)`;
+                } else {
+                    document.getElementById('sibling-timer').textContent = '0초';
+                    siblingStatus.textContent = '';
+                }
+
+                const targetMoney = DIMENSION_SHIFT_TARGET;
+                shiftButton.textContent = `🌌 이차원 이동 (잔액 ${formatBigIntToKorean(targetMoney)} 필요) 🌌`;
+                shiftButton.disabled = money < targetMoney;
+
+            } else {
+                document.getElementById('crystal-count').textContent = formatBigIntToKorean(crystalMoney);
+                document.getElementById('shard-count').textContent = shards;
+                document.getElementById('shard-count-shop').textContent = shards;
+
+                document.getElementById('crystal-per-tap').textContent = formatBigIntToKorean(CRYSTAL_PER_CLICK * BigInt(crystalLevel));
+                document.getElementById('crystal-level').textContent = crystalLevel.toString();
+                document.getElementById('crystal-cost').textContent = crystalCost.toString();
+
+                const convertibleMoney = crystalMoney * CRYSTAL_TO_MONEY_RATE;
+                document.getElementById('crystal-value-display').textContent = 
+                    `현재 변환 가능 금액: ${formatBigIntToKorean(convertibleMoney)}원`;
+            }
+        }
+        
+        function toggleDimension() {
+            isDimensionActive = !isDimensionActive;
+            if (window.crystalWindow && !window.crystalWindow.closed) {
+                window.crystalWindow.close();
+                window.crystalWindow = null;
+            }
+            saveGame();
+            updateDisplay();
+        }
+
+
+        // ==========================================================
+        // 주요 게임 로직
+        // ==========================================================
+
+        function getClickProfit() {
+            let baseProfit = BigInt(10000) + BigInt(25000) * (mainLevel - 1n); 
+            let shardMultiplier = shardClickMultiplier; 
+            return baseProfit * shardMultiplier * couponClickMultiplier;
+        }
+
+        function getSiblingMultiplier() {
+            return siblingLevel * 3;
+        }
+
+        function calculateGrandpaProfit() {
+            let totalProfit = grandpaBaseProfit * BigInt(grandpaLevel);
+            let shardMultiplier = shardGrandpaMultiplier;
+            return totalProfit * BigInt(Math.floor(shardMultiplier));
+        }
+
+        function clickMoney(baseMultiplier, event) {
+            if (isDimensionActive) return;
+            
+            let profit = getClickProfit();
+            let totalProfit = profit;
+
+            if (isSiblingActive) {
+                totalProfit *= BigInt(Math.floor(getSiblingMultiplier() * siblingUpgradeMultiplier));
+            }
+            
+            showClickEffect(totalProfit, event);
+
+            money += totalProfit;
+            checkHighScore();
+            updateDisplay();
+        }
+
+        function clickCrystal(event) {
+            if (!isDimensionActive) return; 
+
+            let profit = CRYSTAL_PER_CLICK * BigInt(crystalLevel); 
+            crystalMoney += profit;
+
+            showClickEffect(profit, event, true);
+            
+            saveGame();
+            updateDisplay();
+        }
+        
+        function upgradeMainClick() {
+            if (money < mainCost) {
+                alert(`잔액이 부족합니다. ${formatBigIntToKorean(mainCost)}원이 필요합니다.`);
+                return;
+            }
+
+            money -= mainCost;
+            mainLevel += 1n; 
+            mainCost *= BigInt(2); 
+
+            updateDisplay();
+        }
+
+        function upgradeGrandpa() {
+            if (money < grandpaCost) {
+                alert(`잔액이 부족합니다. ${formatBigIntToKorean(grandpaCost)}원이 필요합니다.`);
+                return;
+            }
+
+            money -= grandpaCost;
+            grandpaLevel++;
+            grandpaCost *= BigInt(10); 
+
+            alert(`👴 할아버지 고용 레벨 ${grandpaLevel}! 초당 자동 수익이 증가했습니다.`);
+            updateDisplay();
+        }
+
+        function upgradeGrandma() {
+            if (money < grandmaCost) {
+                alert(`잔액이 부족합니다. ${formatBigIntToKorean(grandmaCost)}원이 필요합니다.`);
+                return;
+            }
+
+            if (grandmaCooldown <= 10) {
+                alert('할머니 쿨타임은 최소 10초까지 감소시킬 수 있습니다.');
+                return;
+            }
+
+            money -= grandmaCost;
+            grandmaLevel++;
+            grandmaCooldown = Math.max(10, grandmaCooldown - 5); 
+            grandmaCost *= BigInt(3); 
+
+            updateDisplay();
+        }
+
+        function triggerGrandmaBonus() {
+            if (!isGrandmaReady) {
+                alert('할머니가 쉬고 계십니다. 잠시만 기다려주세요!');
+                return;
+            }
+
+            const bonus = money / BigInt(10);
+            if (bonus === BigInt(0)) {
+                alert('잔액이 너무 적어 보너스를 받을 수 없습니다. (최소 10원 필요)');
+                return;
+            }
+
+            money += bonus;
+            alert(`👵 할머니 보너스! 현재 잔액의 10%인 ${formatBigIntToKorean(bonus)}원을 획득했습니다.`);
+
+            isGrandmaReady = false;
+            const finalGrandmaCooldown = Math.max(10, grandmaCooldown - shardGrandmaCooldownReduction);
+            grandmaTimer = finalGrandmaCooldown;
+
+            document.getElementById('grandma-click-area').style.opacity = 0.5;
+            
+            updateDisplay();
+        }
+
+        function summonSibling() {
+            if (isSiblingActive) {
+                alert('동생이 이미 열심히 일하고 있습니다.');
+                return;
+            }
+
+            if (money < siblingCost) {
+                alert(`잔액이 부족합니다. ${formatBigIntToKorean(siblingCost)}원이 필요합니다.`);
+                return;
+            }
+
+            if (confirm(`동생을 ${formatBigIntToKorean(siblingCost)}원에 소환하시겠습니까? (1분간 클릭 수익 ${getSiblingMultiplier() * siblingUpgradeMultiplier}배)`)) {
+                money -= siblingCost;
+                isSiblingActive = true;
+                siblingTimer = 60; 
+
+                document.getElementById('sibling-click-area').style.opacity = 1.0;
+                document.getElementById('sibling-summon-button').disabled = true;
+
+                siblingCost *= BigInt(10);
+                siblingLevel++;
+
+                updateDisplay();
+            }
+        }
+        
+        function upgradeSibling() {
+            if (money < siblingUpgradeCost) {
+                alert(`잔액이 부족합니다. ${formatBigIntToKorean(siblingUpgradeCost)}원이 필요합니다.`);
+                return;
+            }
+
+            if (confirm(`동생을 영구 강화하시겠습니까? (소환 수익 영구 1.5배, 비용: ${formatBigIntToKorean(siblingUpgradeCost)}원)`)) {
+                money -= siblingUpgradeCost;
+                siblingUpgradeMultiplier *= 1.5;
+                
+                siblingUpgradeCost *= BigInt(100);
+                
+                alert(`동생 소환 수익이 영구적으로 ${siblingUpgradeMultiplier}배가 되었습니다!`);
+                updateDisplay();
+            }
+        }
+
+
+        // ==========================================================
+        // 🌌 이차원(프레스티지) 시스템 로직
+        // ==========================================================
+
+        const DIMENSION_SHIFT_TARGET = BigInt('50000000000000000000000000000'); // 5양
+
+        function confirmDimensionShift() {
+            if (isDimensionActive) return;
+
+            if (money < DIMENSION_SHIFT_TARGET) {
+                alert(`이차원 이동을 위해서는 잔액 ${formatBigIntToKorean(DIMENSION_SHIFT_TARGET)}원 ('5양')이 필요합니다.`);
+                return;
+            }
+            
+            if (confirm(`경고: 이차원 이동을 하면 잔액 ${formatBigIntToKorean(DIMENSION_SHIFT_TARGET)}원이 소모됩니다. 차원의 조각을 획득하고 새로운 차원으로 진입하시겠습니까?`)) {
+                dimensionShift();
+            }
+        }
+
+        function dimensionShift() {
+            money -= DIMENSION_SHIFT_TARGET;
+            
+            const newShards = 100;
+            shards += newShards; 
+            
+            isDimensionActive = true; 
+            saveGame(); 
+
+            alert(`🎉 프레스티지 성공! ${newShards}개의 차원의 조각을 획득했습니다. 이차원 세계로 진입합니다.`);
+            updateDisplay();
+        }
+
+        function buyShardUpgrade(index) {
+            const upgrade = shardUpgrades[index];
+            if (upgrade.bought) { alert('이미 구매한 영구 업그레이드입니다.'); return; }
+            if (shards < upgrade.cost) { alert(`차원의 조각이 부족합니다. ${upgrade.cost}개가 필요합니다.`); return; }
+
+            if (confirm(`${upgrade.name}을(를) ${upgrade.cost} 조각에 구매하시겠습니까?`)) {
+                shards -= upgrade.cost;
+                upgrade.bought = true;
+
+                if (index === 0) { shardClickMultiplier *= upgrade.effect; } 
+                else if (index === 1) { shardGrandpaMultiplier *= upgrade.effect; } 
+                else if (index === 2) { shardGrandmaCooldownReduction += upgrade.effect; }
+
+                alert(`${upgrade.name} 효과가 영구적으로 적용되었습니다!`);
+                updateDisplay();
+            }
+        }
+        
+        // ==========================================================
+        // 🧊 크리스탈 관련 로직
+        // ==========================================================
+        
+        function convertCrystalToMoney() {
+            if (crystalMoney === BigInt(0)) { alert('보유 크리스탈이 없습니다.'); return; }
+
+            const convertedMoney = crystalMoney * CRYSTAL_TO_MONEY_RATE;
+
+            if (confirm(`보유 크리스탈 ${formatBigIntToKorean(crystalMoney)}개를 ${formatBigIntToKorean(convertedMoney)}원으로 변환하시겠습니까?`)) {
+                money += convertedMoney;
+                crystalMoney = BigInt(0);
+
+                alert(`✅ 크리스탈이 ${formatBigIntToKorean(convertedMoney)}원으로 변환되어 잔액에 추가되었습니다.`);
+                checkHighScore();
+                updateDisplay();
+            }
+        }
+        
+        function upgradeCrystal() {
+            if (crystalMoney < crystalCost) { alert(`크리스탈이 부족합니다. ${crystalCost.toString()}개가 필요합니다.`); return; }
+
+            crystalMoney -= crystalCost;
+            crystalLevel++;
+            crystalCost *= BigInt(2); 
+
+            alert(`크리스탈 레벨 ${crystalLevel} 달성! 클릭당 획득량이 증가했습니다.`);
+            saveGame();
+            updateDisplay();
+        }
+        
+        // 📌 useCouponCode 함수에 모든 쿠폰 코드 로직이 포함되어 있습니다.
+        function useCouponCode() {
+            const input = document.getElementById('coupon-input').value.toLowerCase().trim();
+            
+            if (usedCodes[input]) { alert('이미 사용한 쿠폰 코드입니다.'); return; }
+
+            if (input === 'crystal') {
+                money += ONE_YANG; 
+                crystalMoney += ONE_HAE_CRYSTAL;
+                usedCodes.crystal = true;
+
+                alert(`🎁 쿠폰 'CRYSTAL' 보상: ${formatBigIntToKorean(ONE_YANG)}원과 ${formatBigIntToKorean(ONE_HAE_CRYSTAL)} 크리스탈을 획득했습니다!`);
+                
+            } else if (input === '1bbbbbbb') {
+                money += ONE_GYEONG;
+                usedCodes['1bbbbbbb'] = true;
+                alert(`🎁 쿠폰 '1BBBBBBB' 보상: ${formatBigIntToKorean(ONE_GYEONG)}원을 획득했습니다!`);
+
+            } else if (input === 'petupdate') {
+                if (Math.random() < 0.5) {
+                    couponClickMultiplier *= DRAGON_MULTIPLIER;
+                    usedCodes.petupdate = true;
+                    alert(`🎉 'PETUPDATE' 보상: 🐉 드래곤(50%) 소환 성공! 클릭 수익이 ${formatBigIntToKorean(DRAGON_MULTIPLIER)}배 영구 증가합니다!`);
+                } else {
+                    alert(`😥 'PETUPDATE' 보상: 🐉 드래곤(50%) 소환 실패... 다음 기회에!`);
+                    return;
+                }
+            
+            } else if (input === 'hidden') {
+                siblingUpgradeMultiplier *= 1.5;
+                usedCodes.hidden = true;
+                alert(`💪 'HIDDEN' 보상: 동생 소환 수익 영구 강화 (1.5배 증가)! 현재 ${siblingUpgradeMultiplier}배.`);
+
+            } else if (input === 'jjh') {
+                mainLevel += LEVEL_JJH;
+                usedCodes.jjh = true;
+                alert(`⏫ 'JJH' 보상: 주 수입 레벨이 ${formatBigIntToKorean(LEVEL_JJH)} 상승했습니다!`);
+
+            } else if (input === 'j') {
+                mainLevel += LEVEL_J;
+                usedCodes.j = true;
+                alert(`🚀 'J' 보상: 주 수입 레벨이 ${formatBigIntToKorean(LEVEL_J)} 상승했습니다!`);
+
+            } else {
+                alert('유효하지 않은 쿠폰 코드입니다.');
+                return;
+            }
+            
+            checkHighScore();
+            updateDisplay();
+        }
+
+
+        // ==========================================================
+        // 저장/불러오기 및 타이머 로직
+        // ==========================================================
+
+        function checkHighScore() {
+            if (money > highScoreMoney) {
+                highScoreMoney = money;
+            }
+        }
+
+        function gameLoop() {
+            if (!isDimensionActive && grandpaLevel > 0) {
+                const profit = calculateGrandpaProfit();
+                money += profit;
+                checkHighScore();
+            }
+            
+            if (grandmaTimer > 0) {
+                grandmaTimer--;
+                if (grandmaTimer === 0) {
+                    isGrandmaReady = true;
+                    document.getElementById('grandma-click-area').style.opacity = 1.0;
+                }
+            }
+            if (siblingTimer > 0) {
+                siblingTimer--;
+                if (siblingTimer === 0) {
+                    isSiblingActive = false;
+                    document.getElementById('sibling-click-area').style.opacity = 0.5;
+                    document.getElementById('sibling-summon-button').disabled = false;
+                }
+            }
+
+            updateDisplay();
+            saveGame();
+        }
+        
+        function saveGame() {
+            const gameState = {
+                // BigInt는 문자열로 저장
+                money: money.toString(), 
+                highScoreMoney: highScoreMoney.toString(),
+                mainCost: mainCost.toString(), grandpaCost: grandpaCost.toString(),
+                grandmaCost: grandmaCost.toString(), siblingUpgradeCost: siblingUpgradeCost.toString(),
+                shardClickMultiplier: shardClickMultiplier.toString(), crystalMoney: crystalMoney.toString(), 
+                crystalCost: crystalCost.toString(), 
+                mainLevel: mainLevel.toString(), // 👈 BigInt로 저장
+                couponClickMultiplier: couponClickMultiplier.toString(), // 👈 BigInt로 저장
+
+                // Number/String/Boolean 저장
+                grandpaLevel: grandpaLevel, grandmaLevel: grandmaLevel,
+                grandmaCooldown: grandmaCooldown, siblingLevel: siblingLevel,
+                siblingUpgradeMultiplier: siblingUpgradeMultiplier, shards: shards,
+                shardUpgrades: shardUpgrades, shardGrandpaMultiplier: shardGrandpaMultiplier,
+                shardGrandmaCooldownReduction: shardGrandmaCooldownReduction,
+                crystalLevel: crystalLevel, isDimensionActive: isDimensionActive, usedCodes: usedCodes,
+            };
+            localStorage.setItem('grandmaClicker', JSON.stringify(gameState));
+        }
+        
+        function loadGame() {
+            const savedState = localStorage.getItem('grandmaClicker');
+            if (savedState) {
+                const state = JSON.parse(savedState);
+                
+                // BigInt 복원
+                money = BigInt(state.money || 0); 
+                highScoreMoney = BigInt(state.highScoreMoney || 0);
+                mainCost = BigInt(state.mainCost || 50000); 
+                grandpaCost = BigInt(state.grandpaCost || 500000000);
+                grandmaCost = BigInt(state.grandmaCost || 100000); 
+                siblingUpgradeCost = BigInt(state.siblingUpgradeCost || 10000000000);
+                shardClickMultiplier = BigInt(state.shardClickMultiplier || 1); 
+                crystalMoney = BigInt(state.crystalMoney || 0); 
+                crystalCost = BigInt(state.crystalCost || 100);  
+                mainLevel = BigInt(state.mainLevel || 1); 
+                couponClickMultiplier = BigInt(state.couponClickMultiplier || 1); 
+
+                // Number/String/Boolean 복원
+                grandpaLevel = state.grandpaLevel || 0;
+                grandmaLevel = state.grandmaLevel || 1; 
+                grandmaCooldown = state.grandmaCooldown || 60;
+                siblingLevel = state.siblingLevel || 1; 
+                siblingUpgradeMultiplier = state.siblingUpgradeMultiplier || 1;
+                shards = state.shards || 0; 
+                shardUpgrades = state.shardUpgrades ? state.shardUpgrades : shardUpgrades; 
+                shardGrandpaMultiplier = state.shardGrandpaMultiplier || 1; 
+                shardGrandmaCooldownReduction = state.shardGrandmaCooldownReduction || 0;
+                crystalLevel = state.crystalLevel || 1; 
+                isDimensionActive = state.isDimensionActive || false; 
+                usedCodes = state.usedCodes || usedCodes;
+            } else {
+                mainLevel = 1n; // 초기화
+            }
+            
+            setInterval(gameLoop, 1000);
+            updateDisplay(); 
+        }
+
+    </script>
+</body>
+</html>
